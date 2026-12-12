@@ -1,0 +1,138 @@
+1.16.1
+[+] Active Selection: [Monday]
+[+] Sampled 1000 representative rows randomly across full dataset.
+[+] Schema Normalizer applied (1000 flows canonicalized, ground-truth isolated).
+classes Monday {'BENIGN': 1000}
+[+] Tree Index built successfully with 174 unique Host nodes.
+results Monday False 582 360 391 370 370 attacks 0
+static retained attack/benign 0 778
+adaptive retained attack/benign 0 809
+nohost retained attack/benign 0 788
+flat retained attack/benign 0 788
+all retained attack/benign 0 1000
+[+] Active Selection: [Tuesday]
+[+] Sampled 1000 representative rows randomly across full dataset.
+[+] Schema Normalizer applied (1000 flows canonicalized, ground-truth isolated).
+classes Tuesday {'BENIGN': 972, 'FTP-Patator': 20, 'SSH-Patator': 8}
+[+] Active Selection: [Wednesday]
+[+] Sampled 1000 representative rows randomly across full dataset.
+[+] Schema Normalizer applied (1000 flows canonicalized, ground-truth isolated).
+classes Wednesday {'BENIGN': 623, 'DoS Hulk': 347, 'DoS GoldenEye': 18, 'DoS slowloris': 7, 'DoS Slowhttptest': 5}
+[+] Tree Index built successfully with 101 unique Host nodes.
+results Wednesday False 343 212 248 221 221 attacks 377
+static retained attack/benign 377 492
+adaptive retained attack/benign 377 528
+nohost retained attack/benign 377 501
+flat retained attack/benign 377 501
+all retained attack/benign 377 623
+[+] Active Selection: [Thursday_WebAttacks]
+[+] Sampled 1000 representative rows randomly across full dataset.
+[+] Schema Normalizer applied (1000 flows canonicalized, ground-truth isolated).
+classes Thursday_WebAttacks {'BENIGN': 995, 'Web Attack � Brute Force': 4, 'Web Attack � XSS': 1}
+[+] Active Selection: [Thursday_Infiltration]
+[+] Sampled 1000 representative rows randomly across full dataset.
+[+] Schema Normalizer applied (1000 flows canonicalized, ground-truth isolated).
+classes Thursday_Infiltration {'BENIGN': 1000}
+[+] Active Selection: [Thursday_Combined]
+  [->] Merged file: Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv (500 rows sampled)
+  [->] Merged file: Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv (500 rows sampled)
+[+] Successfully concatenated 2 files into 1000 total rows.
+[+] Schema Normalizer applied (1000 flows canonicalized, ground-truth isolated).
+classes Thursday_Combined {'BENIGN': 996, 'Web Attack � Brute Force': 4}
+[+] Active Selection: [Friday_Botnet]
+[+] Sampled 1000 representative rows randomly across full dataset.
+[+] Schema Normalizer applied (1000 flows canonicalized, ground-truth isolated).
+classes Friday_Botnet {'BENIGN': 989, 'Bot': 11}
+[+] Active Selection: [Friday_PortScan]
+[+] Sampled 1000 representative rows randomly across full dataset.
+[+] Schema Normalizer applied (1000 flows canonicalized, ground-truth isolated).
+classes Friday_PortScan {'PortScan': 590, 'BENIGN': 410}
+[+] Tree Index built successfully with 68 unique Host nodes.
+results Friday_PortScan False 660 267 602 269 544 attacks 590
+static retained attack/benign 272 335
+adaptive retained attack/benign 590 352
+nohost retained attack/benign 272 337
+flat retained attack/benign 547 337
+all retained attack/benign 590 410
+[+] Active Selection: [Friday_DDoS]
+[+] Sampled 1000 representative rows randomly across full dataset.
+[+] Schema Normalizer applied (1000 flows canonicalized, ground-truth isolated).
+classes Friday_DDoS {'DDoS': 579, 'BENIGN': 421}
+[+] Tree Index built successfully with 56 unique Host nodes.
+results Friday_DDoS False 301 115 257 117 232 attacks 579
+static retained attack/benign 579 235
+adaptive retained attack/benign 579 377
+nohost retained attack/benign 579 237
+flat retained attack/benign 579 352
+all retained attack/benign 579 421
+[+] Active Selection: [Friday_Combined]
+  [->] Merged file: Friday-WorkingHours-Morning.pcap_ISCX.csv (333 rows sampled)
+  [->] Merged file: Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv (333 rows sampled)
+  [->] Merged file: Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv (333 rows sampled)
+[+] Successfully concatenated 3 files into 999 total rows.
+[+] Schema Normalizer applied (999 flows canonicalized, ground-truth isolated).
+classes Friday_Combined {'BENIGN': 605, 'DDoS': 206, 'PortScan': 181, 'Bot': 7}
+[+] Tree Index built successfully with 97 unique Host nodes.
+results Friday_Combined False 510 221 423 225 335 attacks 394
+static retained attack/benign 242 468
+adaptive retained attack/benign 391 521
+nohost retained attack/benign 242 472
+flat retained attack/benign 339 485
+all retained attack/benign 394 605
+[+] Tree Index built successfully with 37 unique Host nodes.
+results Friday_Combined True 137 59 112 61 89 attacks 99
+static retained attack/benign 57 115
+[[125  26]
+ [ 45  54]]               precision    recall  f1-score   support
+
+       False   0.735294  0.827815  0.778816       151
+        True   0.675000  0.545455  0.603352        99
+
+    accuracy                       0.716000       250
+   macro avg   0.705147  0.686635  0.691084       250
+weighted avg   0.711418  0.716000  0.709332       250
+
+adaptive retained attack/benign 97 128
+[[125  26]
+ [ 45  54]]               precision    recall  f1-score   support
+
+       False   0.735294  0.827815  0.778816       151
+        True   0.675000  0.545455  0.603352        99
+
+    accuracy                       0.716000       250
+   macro avg   0.705147  0.686635  0.691084       250
+weighted avg   0.711418  0.716000  0.709332       250
+
+nohost retained attack/benign 57 117
+[[125  26]
+ [ 45  54]]               precision    recall  f1-score   support
+
+       False   0.735294  0.827815  0.778816       151
+        True   0.675000  0.545455  0.603352        99
+
+    accuracy                       0.716000       250
+   macro avg   0.705147  0.686635  0.691084       250
+weighted avg   0.711418  0.716000  0.709332       250
+
+flat retained attack/benign 85 117
+[[125  26]
+ [ 45  54]]               precision    recall  f1-score   support
+
+       False   0.735294  0.827815  0.778816       151
+        True   0.675000  0.545455  0.603352        99
+
+    accuracy                       0.716000       250
+   macro avg   0.705147  0.686635  0.691084       250
+weighted avg   0.711418  0.716000  0.709332       250
+
+all retained attack/benign 99 151
+[[125  26]
+ [ 45  54]]               precision    recall  f1-score   support
+
+       False   0.735294  0.827815  0.778816       151
+        True   0.675000  0.545455  0.603352        99
+
+    accuracy                       0.716000       250
+   macro avg   0.705147  0.686635  0.691084       250
+weighted avg   0.711418  0.716000  0.709332       250
+

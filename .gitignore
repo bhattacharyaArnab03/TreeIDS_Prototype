@@ -15,3 +15,6 @@ data/raw/
 # Logs and caches
 *.log
 .cache/
+
+# Temporary manuscript review files
+/review_work/

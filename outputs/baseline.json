@@ -1,0 +1,131 @@
+{
+  "dataset": "Friday_Combined",
+  "rows_processed": 999,
+  "class_distribution": {
+    "BENIGN": 605,
+    "ATTACK": 394
+  },
+  "features": [
+    "src_port",
+    "dst_port",
+    "flow_duration_ms",
+    "total_fwd_packets",
+    "total_bwd_packets",
+    "total_fwd_bytes",
+    "total_bwd_bytes",
+    "flow_byte_rate",
+    "flow_packet_rate",
+    "protocol_0",
+    "protocol_17",
+    "protocol_6"
+  ],
+  "models": [
+    {
+      "model": "RandomForest",
+      "train_time_ms": 335.02,
+      "predict_time_ms": 157.68,
+      "inference_api_cost_usd": 0.0,
+      "accuracy": 0.996,
+      "precision_weighted": 0.996,
+      "recall_weighted": 0.996,
+      "f1_weighted": 0.996,
+      "classification_report": {
+        "ATTACK": {
+          "precision": 1.0,
+          "recall": 0.98989898989899,
+          "f1-score": 0.9949238578680203,
+          "support": 99.0
+        },
+        "BENIGN": {
+          "precision": 0.993421052631579,
+          "recall": 1.0,
+          "f1-score": 0.9966996699669967,
+          "support": 151.0
+        },
+        "accuracy": 0.996,
+        "macro avg": {
+          "precision": 0.9967105263157895,
+          "recall": 0.994949494949495,
+          "f1-score": 0.9958117639175085,
+          "support": 250.0
+        },
+        "weighted avg": {
+          "precision": 0.9960263157894738,
+          "recall": 0.996,
+          "f1-score": 0.9959964483758019,
+          "support": 250.0
+        }
+      },
+      "feature_importances": {
+        "src_port": 0.148488,
+        "dst_port": 0.103608,
+        "flow_duration_ms": 0.041621,
+        "total_fwd_packets": 0.061221,
+        "total_bwd_packets": 0.051874,
+        "total_fwd_bytes": 0.274572,
+        "total_bwd_bytes": 0.08996,
+        "flow_byte_rate": 0.054935,
+        "flow_packet_rate": 0.042384,
+        "protocol_0": 2.4e-05,
+        "protocol_17": 0.0712,
+        "protocol_6": 0.060113
+      }
+    },
+    {
+      "model": "XGBoost",
+      "train_time_ms": 235.07,
+      "predict_time_ms": 6.19,
+      "inference_api_cost_usd": 0.0,
+      "accuracy": 0.996,
+      "precision_weighted": 0.996,
+      "recall_weighted": 0.996,
+      "f1_weighted": 0.996,
+      "classification_report": {
+        "ATTACK": {
+          "precision": 1.0,
+          "recall": 0.98989898989899,
+          "f1-score": 0.9949238578680203,
+          "support": 99.0
+        },
+        "BENIGN": {
+          "precision": 0.993421052631579,
+          "recall": 1.0,
+          "f1-score": 0.9966996699669967,
+          "support": 151.0
+        },
+        "accuracy": 0.996,
+        "macro avg": {
+          "precision": 0.9967105263157895,
+          "recall": 0.994949494949495,
+          "f1-score": 0.9958117639175085,
+          "support": 250.0
+        },
+        "weighted avg": {
+          "precision": 0.9960263157894738,
+          "recall": 0.996,
+          "f1-score": 0.9959964483758019,
+          "support": 250.0
+        }
+      },
+      "feature_importances": {
+        "src_port": 0.157683,
+        "dst_port": 0.020882,
+        "flow_duration_ms": 0.015365,
+        "total_fwd_packets": 0.08264,
+        "total_bwd_packets": 0.069288,
+        "total_fwd_bytes": 0.164865,
+        "total_bwd_bytes": 0.065989,
+        "flow_byte_rate": 0.044077,
+        "flow_packet_rate": 0.03154,
+        "protocol_0": 0.0,
+        "protocol_17": 0.054499,
+        "protocol_6": 0.293173
+      }
+    }
+  ],
+  "split": {
+    "train_rows": 749,
+    "test_rows": 250,
+    "random_state": 42
+  }
+}
