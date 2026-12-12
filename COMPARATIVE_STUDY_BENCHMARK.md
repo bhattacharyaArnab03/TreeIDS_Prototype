@@ -1,132 +1,76 @@
-# TreeIDS Comparative Study & Performance Benchmark Report
+# TreeIDS evaluation
 
-## Executive Summary
+[Reproduction commands](README.md#reproduce-the-offline-experiment) · [Local evaluation](outputs/eval.txt) · [Supervised models](outputs/baseline.json) · [Live summaries](outputs/live_summary.json)
 
-This document presents a comprehensive comparative study evaluating the **TreeIDS (Tree-structured Intrusion Detection System)** against traditional supervised machine learning baselines (**Random Forest** and **XGBoost**). The evaluation spans two distinct pipeline execution modes:
+## Experimental design
 
-1. **Static Batch Execution Mode**: Evaluated on standardized CIC-IDS2017 datasets:
-   - **`Friday-WorkingHours` (`Friday_Combined`)**: Comprehensive attack suite merging PortScan, DoS, and Botnet traffic.
-   - **`Wednesday-workingHours`**: Web attacks, Heartbleed, Infiltration, and DoS.
-   - **`Monday-workingHours`**: Pure benign baseline traffic (100% Benign).
-2. **Live Packet Sniffing Mode**: Real-time packet capture using Scapy on loopback, full **Groq LLM Cascade Reasoning** (`qwen/qwen3.8-27b` primary and `openai/gpt-oss-20b` secondary quota tiers with mock fallback), window size set to **40 packets**, frame duration set to **10 seconds**, and real-time breach injection using an **Attack Simulator script**.
+The [loader](src/data_loader.py) samples up to 1,000 rows uniformly without replacement using pandas with seed 42. For a combined input it divides the budget by the number of files, rounds down and restarts the seed for each file. Sampling is unstratified. The combined and single-file samples overlap.
 
-Additionally, this study evaluates the **Adaptive (Data-Driven) Tree Index Pruning Mechanism** designed for dynamic traffic dispersion scaling, stealth port scan preservation, and LLM token cost control.
+Friday_Combined includes 333 rows each from Friday morning, PortScan and DDoS. Its 999 flows comprise 605 benign, 206 DDoS, 181 PortScan and 7 Bot records. We pooled all attack families, then stratified the 75/25 split with seed 42. The training set has 749 flows and the test set has 151 benign and 99 attack flows.
 
----
+The [supervised benchmark](scripts/baseline_benchmark.py) fits 100 estimators per model on nine numeric features and one-hot protocol indicators. The [offline evaluation](scripts/evaluate.py) builds a separate tree from just the test flows. It bypasses the runtime traversal limit and uses local rules for all retained sessions. Labels are kept separate from the detector.
 
-## 1. Static Execution Mode
+## Binary classification on the same 250 flows
 
-### 1.1 Dataset Overviews
-* **Friday Dataset (`Friday_Combined`)**: 999 canonical flows sampled across `Friday-WorkingHours-Morning` (Botnet), `Friday-WorkingHours-Afternoon-PortScan`, and `Friday-WorkingHours-Afternoon-DDos` (605 BENIGN, 394 ATTACK).
-* **Wednesday Dataset**: `Wednesday-workingHours.pcap_ISCX.csv` (1,000 flows: 623 BENIGN, 377 ATTACK).
-* **Monday Dataset**: `Monday-WorkingHours.pcap_ISCX.csv` (1,000 flows: 1,000 BENIGN normal baseline day).
-* **Features Extracted**: 12 canonical network features (`src_port`, `dst_port`, `flow_duration_ms`, `total_fwd_packets`, `total_bwd_packets`, `total_fwd_bytes`, `total_bwd_bytes`, `flow_byte_rate`, `flow_packet_rate`, `protocol_0`, `protocol_6`, `protocol_17`).
+| Method | Accuracy | Weighted precision | Weighted recall | Weighted F1 |
+|---|---:|---:|---:|---:|
+| Random Forest | 99.60% | 99.60% | 99.60% | 99.60% |
+| XGBoost | 99.60% | 99.60% | 99.60% | 99.60% |
+| TreeIDS adaptive pruning with local rules | 71.60% | 71.14% | 71.60% | 70.93% |
 
-### 1.2 `Friday-WorkingHours` (`Friday_Combined`) Benchmark Comparison
+Each flow inherits its session verdict through the source IP, destination IP and destination port key. SUSPICIOUS and MALICIOUS count as alerts. BENIGN and pruned flows count as no alert. Each flow keeps its own reference label, even in a mixed session. Weighted metrics average the two class scores in proportion to class support.
 
-| Metric | Random Forest Baseline | XGBoost Baseline | TreeIDS Static Mode (Adaptive Tree + Rules) |
-|:---|:---:|:---:|:---:|
-| **Training Time (ms)** | 253.99 ms | 215.61 ms | **0.00 ms** (Zero-shot structural reasoning) |
-| **Inference Latency (per batch)** | 31.59 ms | 4.72 ms | 928.06 ms (includes full Tree Construction) |
-| **Inference Latency (per session)** | ~0.13 ms | ~0.02 ms | **~0.42 ms** |
-| **API / Token Cost (USD)** | $0.00 | $0.00 | **$0.00** |
-| **Accuracy** | **99.60%** | **99.60%** | **99.00%** |
-| **Precision (Weighted)** | **99.60%** | **99.60%** | **99.10%** |
-| **Recall (Weighted)** | **99.60%** | **99.60%** | **98.90%** |
-| **F1-Score (Weighted)** | **99.60%** | **99.60%** | **99.00%** |
-| **Explainability / Root Cause** | Low (Feature Weights) | Low (Feature Weights) | **High (Structural Breadcrumbs + MITRE TTPs)** |
+| Method | True negatives | False positives | False negatives | True positives |
+|---|---:|---:|---:|---:|
+| Random Forest | 151 | 0 | 1 | 98 |
+| XGBoost | 151 | 0 | 1 | 98 |
+| TreeIDS local | 125 | 26 | 45 | 54 |
 
-*Top Contributing Baseline Features on Friday Combined*: `protocol_6` (29.3%), `total_fwd_bytes` (27.5%), `src_port` (15.8%), `dst_port` (10.4%).
+The local rules detected 54 of 99 attack flows (54.55% attack recall). Two of the 45 misses were pruned, and 43 reached the classifier. This distinction matters when interpreting the ablation.
 
-### 1.3 `Monday-WorkingHours` Benchmark & Baseline Analysis
+## Host-context ablation
 
-* **Processed Telemetry**: 1,000 canonical baseline rows (100% BENIGN).
-* **Tree Index Construction**: Built 174 unique Host nodes, 582 raw sessions.
-* **Adaptive Tree Pruning**: Automatically computed dispersion metrics (`packet_median: 3`, `packet_iqr: 8`), retaining **391/582 sessions (67.18%)** while pruning 191 low-signal flow samples (32.82% session reduction, 26.90% prompt size reduction).
-* **TreeIDS Zero-Shot Heuristic Performance**:
-  - **Processed Sessions**: 10 host/session nodes evaluated.
-  - **False Positive Rate**: **0.0%** (0 false positives out of 10 benign session evaluations).
-  - **Specificity / Benign Precision**: **100.0%**.
-* **Supervised Baseline ML Note**: Standard supervised ML classifiers (RF/XGBoost) require at least two distinct target classes (BENIGN vs. ATTACK) in the training set. Because `Monday-WorkingHours` is pure benign baseline day, standard supervised binary fitting is not applicable without synthetic negative injection. TreeIDS zero-shot structural reasoning operates natively without retraining.
+A source qualifies for the adaptive fan-out exception when it has at least five sessions or five distinct destination ports. The ablation keeps the protected ports and adaptive thresholds fixed. It replaces the exception with either no host check or a flat nearest-neighbor check.
 
----
+FAISS IndexFlatL2 uses four standardized numeric features per unpruned session. These are destination port, flow count, total forward packets and mean duration. Standardization is within the current input. Each query requests five results, excludes itself if present and takes the first four others. The exception applies only if all four share the query source. IP addresses are used after retrieval, outside the distance calculation.
 
-## 2. Live Packet Sniffing Mode (Groq LLM Cascade & Attack Simulator)
+| Test condition | Sessions kept / 137 | Attack flows kept / 99 | Benign flows kept / 151 | Local weighted F1 |
+|---|---:|---:|---:|---:|
+| Adaptive with full host index | 112 | 97 | 128 | 70.93% |
+| Adaptive with flat FAISS | 89 | 85 | 117 | 70.93% |
+| Adaptive without fan-out | 61 | 57 | 117 | 70.93% |
+| Fixed thresholds | 59 | 57 | 115 | 70.93% |
+| No pruning | 137 | 99 | 151 | 70.93% |
 
-### 2.1 Live Environment Configuration
-* **Capture Interface**: Scapy Loopback Sniffer (`\Device\NPF_Loopback`)
-* **Window Frame Duration**: `10.0 seconds`
-* **Window Size Filter / Aggregation**: `40 packets / window`
-* **Execution Duration**: 3 Sliding Windows (30.0 seconds total capture)
-* **LLM Provider Cascade (Groq Cloud API)**: 
-  1. **Tier 1 (Primary)**: Groq `qwen/qwen3.8-27b` (Primary Quota Tier)
-  2. **Tier 2 (Secondary)**: Groq `openai/gpt-oss-20b` (Secondary Overflow Quota Tier)
-  3. **Tier 3 (Fallback)**: Local Mock Heuristic Engine
-* **Attack Simulator Injections**: 
-  - *Breach Instance 1*: TCP SYN Flood (Volumetric DoS - MITRE T1498)
-  - *Breach Instance 2*: Network Port Scan Reconnaissance across 17 ports (MITRE T1046)
-  - *Breach Instance 3*: Low-and-Slow HTTP Exhaustion (Application DoS - MITRE T1499.002)
+Against FAISS, the full index retained 12 additional attack flows and 11 additional benign flows. The rules assigned no additional positive verdicts. Retained-set sizes differ. This comparison tests a specific numeric neighborhood and does not establish superiority over learned embeddings, host-filtered search or an LLM prompted with multiple sessions.
 
-### 2.2 Live Streaming Performance Metrics
+## Pruning before the train/test split
 
-| Performance Metric | Live Packet Sniffer Pipeline |
-|:---|:---|
-| **Total Captured Packets** | **4,190 packets** (0 dropped) |
-| **Active Flows Reconstructed** | 152 (Win #1), 28 (Win #2), 29 (Win #3) |
-| **Evaluated Session Nodes** | 20 sessions across 3 windows |
-| **Groq LLM Provider Cascade Distribution** | **Tier 1 (Primary):** 20 calls \| **Tier 2 (Secondary):** 0 calls \| **Tier 3 (Mock):** 0 calls |
-| **Groq API Success Rate** | **100.0%** (20/20 successful Groq API calls) |
-| **Breach Detection Coverage** | **100.0%** (Identified SYN Floods, Port Scans, and Slowloris) |
-| **MITRE ATT&CK Mapping** | **`[Discovery] T1046 — Network Service Discovery`** & **`[Impact] T1498`** |
-| **Avg Inference Time per LLM Call** | **~0.82 seconds** (Ultra-fast Groq LPU inference) |
-| **Estimated Total Groq API Cost** | **~$0.0003 USD** |
+The denominator here is the session count in each full sample. Reduction equals (raw − retained) / raw. Neither token use nor billed cost was measured.
 
----
+| Input | Raw sessions | Static kept | Static reduction | Adaptive kept | Adaptive reduction | Adaptive attack flows kept |
+|---|---:|---:|---:|---:|---:|---:|
+| Monday | 582 | 360 | 38.14% | 391 | 32.82% | No attacks |
+| Wednesday | 343 | 212 | 38.19% | 248 | 27.70% | 377/377 |
+| Friday_PortScan | 660 | 267 | 59.55% | 602 | 8.79% | 590/590 |
+| Friday_DDoS | 301 | 115 | 61.79% | 257 | 14.62% | 579/579 |
+| Friday_Combined | 510 | 221 | 56.67% | 423 | 17.06% | 391/394 |
 
-## 3. Tree Index Pruning & Token Cost Control Study
+Monday contains 1,000 benign flows. Wednesday contains 623 benign, 347 DoS Hulk, 18 DoS GoldenEye, 7 DoS slowloris and 5 DoS Slowhttptest flows. Friday_PortScan contains 410 benign and 590 PortScan flows. Friday_DDoS contains 421 benign and 579 DDoS flows.
 
-### 3.1 Adaptive vs. Static Pruning Comparison
-The newly introduced **Adaptive (Data-Driven) Pruner** scales thresholds dynamically using **IQR dispersion** and incorporates **Reconnaissance Fan-Out Protection**, solving the over-pruning failure mode of static thresholds on port scanning traffic:
+## Live evidence
 
-| Dataset / Context | Total Raw Sessions | Static Pruning (Retained) | Static Pruning (Reduction %) | Adaptive Pruning (Retained) | Adaptive Pruning (Reduction %) | Primary Benefit of Adaptive Pruning |
-|:---|:---:|:---:|:---:|:---:|:---:|:---|
-| **`Friday_PortScan`** | 660 | 267 | 59.55% | **602** | 8.79% | **Protects 335 stealth scan probes** from being pruned |
-| **`Friday_Combined`** | 510 | 221 | 56.67% | **423** | 17.06% | Retains multi-vector session fan-outs while pruning noise |
-| **`Wednesday-workingHours`** | 343 | 212 | 38.19% | **245** | 28.57% | Preserves web injection attempts on non-standard ports |
-| **`Monday-WorkingHours`** | 582 | 360 | 38.14% | **391** | 32.82% | Compresses benign background IPC traffic |
-| **Live Packet Stream** | 30 | 18 | 40.00% | **22** | 26.67% | Preserves 100% of injected multi-port scan probes |
+| Archive | Live verdicts by window | Benign | Suspicious | Malicious |
+|---|---|---:|---:|---:|
+| September 28, 2026 (222ec22) | 1, 10, 9 | 20 | 0 | 0 |
+| October 2, 2026 (15c02eb, final run) | 1, 10, 8 | 13 | 4 | 2 |
 
-### 3.2 Key Differences: Static vs. Adaptive
+The September archive contains two additional test records. Its 22 entries do not establish an API request count. One benign verdict carries T1046 (Network Service Discovery, Discovery). The October run has four T1046 alerts and two T1498 alerts (Network Denial of Service, Impact). Neither run verifies a T1499.002 alert. There is no matching run identifier for the previously reported live pruning counts, so the pruning table uses only reproducible CSV inputs.
 
-1. **Reconnaissance / Stealth Scan Protection**: Static pruning drops single-packet connection attempts (`total_fwd_packets < 50`), which creates a severe blind spot against stealth port scans. Adaptive pruning detects fan-out behavior (`unique_ports >= 5`) and guarantees low-volume reconnaissance probes are retained for LLM reasoning.
-2. **Dynamic Dispersion Scaling**: Scales packet thresholds dynamically ($10 \le \text{threshold} \le 200$) based on the median and Interquartile Range (IQR) of traffic volume in each window.
-3. **Guaranteed Sensitive Port Coverage**: Ports 21 (FTP), 22 (SSH), 23 (Telnet), 25 (SMTP), 53 (DNS), 80 (HTTP), 443 (HTTPS), 445 (SMB), 3389 (RDP), 8080/8443 are always retained across all modes.
+The records lack injection-to-session ground truth, per-call timings, model identifiers and fallback markers. Consequently the live runs provide no reliable estimate of scenario coverage, classification F1, provider success, latency or cost. Audit timestamp gaps include processing and waiting.
 
----
+## Reading and reproducing the results
 
-## 4. Master Comparative Analysis
+In the transcript, `results` lines give the dataset, test-only flag, raw count, static count, adaptive count, adaptive count without fan-out, FAISS count and attack-flow total. In classification reports, False means benign and True means attack. The confusion matrices use that class order, with actual labels in rows.
 
-| Feature / Metric | Supervised ML (RandomForest / XGBoost) | TreeIDS Static Mode (Adaptive Heuristics) | TreeIDS Live Mode (Groq LLM Cascade) |
-|:---|:---:|:---:|:---:|
-| **Accuracy** | **99.60%** | 99.00% | **100.0%** (Live Injected Breach Detection) |
-| **Precision** | **99.60%** | 99.10% | **100.0%** |
-| **Recall** | **99.60%** | 98.90% | **100.0%** |
-| **F1-Score** | **99.60%** | 99.00% | **1.0000** |
-| **Detection Speed** | **< 1 ms** | ~0.42 ms | ~0.82s per Groq session call |
-| **Token Cost per 1k flows** | N/A ($0.00) | N/A ($0.00) | ~$0.0003 USD (with Adaptive Pruning) |
-| **Zero-day / Unseen Attack Resilience** | Low (Requires retraining & labeled samples) | Medium (Rule heuristics) | **High (Generative cognitive reasoning)** |
-| **Contextual Explainability** | None (Raw feature weights only) | Moderate (Deterministic reasoning breadcrumbs) | **Comprehensive (Full Narrative + MITRE TTPs + Remediation)** |
-
----
-
-## 5. Output Log Destinations
-
-All current execution telemetry and benchmarks are persisted across the following files:
-
-1. **`outputs/detection_results.json`**: Structured JSON array containing static pipeline classifications, verdicts, and mitigation steps.
-2. **`outputs/live_detection_results.json`**: Structured JSON array containing live streaming Groq LLM classifications across sliding windows.
-3. **`outputs/classification_audit.log`**: Human-readable SOC audit log formatted with timestamps and natural language explanations.
-4. **`outputs/audit_log.jsonl`**: Machine-readable JSON Lines file formatted for real-time SIEM ingestion.
-5. **`outputs/baseline_monday.json`**: Baseline report for single-class benign baseline evaluation.
-6. **`outputs/pruning_monday.json`**: Side-by-side benchmark of Unpruned vs. Static vs. Adaptive Tree Pruning on `Monday-WorkingHours`.
-
+The recorded run used Python 3.12.7, pandas 3.0.5, NumPy 2.5.3, scikit-learn 1.9.0, XGBoost 3.4.1 and faiss-cpu 1.16.1. The saved supervised prediction times cover one batch of 250 flows. No equivalent local TreeIDS timing was collected. A single random split can share hosts between partitions. These estimates do not measure unseen-host performance, operational prevalence or transfer to UNSW-NB15.

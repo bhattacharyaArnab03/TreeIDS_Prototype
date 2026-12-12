@@ -8,9 +8,18 @@ venv/
 
 # Environment
 .env
+.env.*
+!.env.example
 
 # Data
 data/raw/
+/data/processed/
+
+# Keep raw telemetry and local reruns private. Publish only reviewed summaries.
+/outputs/*
+!/outputs/baseline.json
+!/outputs/eval.txt
+!/outputs/live_summary.json
 
 # Logs and caches
 *.log
